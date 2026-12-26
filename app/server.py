@@ -280,6 +280,7 @@ async def ws_caller(ws: WebSocket):
                 if msg.get("last", True):
                     s.relay.caller_said(text, now)
                 elif text.strip():
+                    s.trace("caller, partial", text)
                     s.relay.caller_voice(now)
             elif kind == "interrupt":
                 s.relay.caller_cut_in(now)

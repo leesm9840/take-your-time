@@ -143,3 +143,10 @@ def test_words_that_cut_in_are_not_talked_over():
 def test_a_silent_start_gets_one_line_and_no_pressure():
     r = Relay(); r.tick(0); r.tick(39); assert not r.out
     r.tick(41); r.tick(200); assert said(r, "caller") == [NO_HURRY]
+
+
+def test_a_sound_that_never_becomes_words_does_not_block_the_line():
+    r = Relay(); r.tick(0); r.caller_cut_in(0.6); r.caller_voice(1); r.caller_voice(4); r.tick(8); assert not r.out
+    r.tick(11); assert said(r, "caller") == [HELLO_AGAIN] and not r.floor.mid_word
+    r = opened(); r.caller_voice(20); r.tick(30); r.caller_said("Thank you", 31); r.tick(40)
+    assert "You said: Thank you. Send it?" in said(r, "caller")

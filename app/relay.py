@@ -71,7 +71,7 @@ class Relay:
         self.cut = now
 
     def caller_voice(self, now: float) -> None:
-        self.started, self.cut = True, None
+        self.cut = now if self.cut is not None else None    # wait and see whether words come of it
         if self.state == "compose":
             self.floor.voice(now)
 
@@ -157,6 +157,8 @@ class Relay:
         if self.line == "closed":
             return
         self.began = now if self.began is None else self.began
+        if self.floor.mid_word and now - self.floor.last_voice >= SAY_AGAIN:
+            self.floor.mid_word = False     # a sound that never became words: nobody is speaking now
         if self.cut is not None and now - self.cut >= SAY_AGAIN:
             self.cut = None
             if self.repeats < 3 and self.told != "Sent." and not (self.state == "compose" and self.floor.pieces):
