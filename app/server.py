@@ -121,7 +121,7 @@ def _xml(body: str) -> Response:
 def _relay(path: str, voice: str, greeting: str, ears: str) -> Response:
     hello = f" welcomeGreeting={quoteattr(greeting)}" if greeting else ""
     return _xml(f'<Connect><ConversationRelay url={quoteattr(f"wss://{HOST}{path}")}{hello} ttsProvider="Google" '
-                f'voice={quoteattr(voice)} transcriptionProvider="Deepgram" speechModel="nova-3-general" dtmfDetection="true" {ears} /></Connect>')
+                f'voice={quoteattr(voice)} transcriptionProvider="Deepgram" speechModel="nova-3-general" dtmfDetection="true" deepgramSmartFormat="false" {ears} /></Connect>')
 
 
 def _too_many(number: str) -> bool:
@@ -160,7 +160,7 @@ async def voice(request: Request):
         return _xml("<Say>This demo line has had many calls today. Please try again later.</Say>")
     # Short pieces, quickly: who has the floor is decided here and not by a silence timer.
     return _relay("/ws/caller", VOICES["caller"], WELCOME,
-                  'interruptible="speech" interruptSensitivity="medium" partialPrompts="true" speechTimeout="700" deepgramSmartFormat="false" reportInputDuringAgentSpeech="any"')
+                  'interruptible="speech" interruptSensitivity="medium" partialPrompts="true" speechTimeout="700" reportInputDuringAgentSpeech="any"')
 
 
 def _rehearsing() -> bool:

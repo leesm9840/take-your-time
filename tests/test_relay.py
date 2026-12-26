@@ -112,3 +112,9 @@ def test_the_relay_waits_while_they_speak():
     r = opened(); r.other_said("Which day?", 40); r.out = []
     for t in range(41, 50): r.other_voice(t); r.tick(t + 0.5)
     assert said(r, "other") == []
+
+
+def test_nobody_is_asked_to_wait_after_goodbye():
+    r = opened(); r.other_said("You're welcome. Goodbye.", 40); r.out = []
+    for t in range(41, 70): r.tick(t)
+    assert said(r, "other") == []

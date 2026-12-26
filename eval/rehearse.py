@@ -41,7 +41,7 @@ def relayed(say=print):
         if desk:
             line = desk.tick(now)
             if line: say(f"{now:5.1f}  clinic: {line}"); to_relay.append((now + speak(line), line))
-            if desk.gone: say(f"{now:5.1f}  [the clinic hangs up]"); return False
+            if desk.gone: say(f"{now:5.1f}  [the clinic hangs up]"); return desk.leaving
             for at, text in [x for x in to_clinic if x[0] <= now]:
                 to_clinic.remove((at, text)); reply = desk.heard(text, now)
                 if reply:
@@ -56,7 +56,6 @@ def relayed(say=print):
                 if to == "other": to_clinic.append((now + speak(text), text)); desk.since = now + speak(text)
                 elif text.startswith("You said:"): answers += 1; next_at = None; queue = [(0, "y-yes")]; next_at = now + speak(text)
                 elif text.startswith("They say:") and turns: queue = turns.pop(0); next_at = now + speak(text) + queue[0][0]
-                elif "Goodbye" in text and not turns and text.startswith("They say:"): r.caller_key("*", now)
         r.out = [] if not any(t == "end" for t, _ in r.out) else [x for x in r.out if x[0] == "end"]
     return False
 

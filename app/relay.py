@@ -115,7 +115,8 @@ class Relay:
             if not busy and not self.our_turn and self.last_sent:       # they missed it: say it again
                 return self._to_other(f"They say: {self.last_sent}", now)
             return self._to_other(HOLDS[0] if busy else THINKING, now)
-        self.our_turn, self.quiet_since = True, now     # a real answer: they have heard us out
+        # A real answer: they have heard us out. After their goodbye nobody owes anybody an answer.
+        self.our_turn, self.quiet_since = not re.search(r"\b(?:good)?bye\W*$", text, re.I), now
         if busy:                            # never talk over the caller
             self.missed.append(text)
             return self._to_other(LATER, now)

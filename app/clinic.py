@@ -14,7 +14,7 @@ SILENCE = [(4.0, "Hello?"), (4.0, "Is anyone there? I have people waiting."), (4
 
 class Receptionist:
     def __init__(self, now: float):
-        self.since, self.step, self.gone, self.day, self.promised, self.quoting = now, 0, False, None, False, False
+        self.since, self.step, self.gone, self.day, self.promised, self.quoting, self.leaving = now, 0, False, None, False, False, False
 
     def heard(self, text: str, now: float) -> str:
         t = re.sub(r"[^a-z0-9' ]", " ", text.lower())
@@ -31,13 +31,14 @@ class Receptionist:
             return ""
         day = re.search(DAYS, t)
         if re.search(r"\b(bye|goodbye|that's all|thank)", t) and not day:
+            self.leaving = True
             return "You're welcome. Goodbye."
         if day:
             self.day = day[1].capitalize()
             return f"On {self.day} I have ten fifteen or three thirty. Which one?"
-        if self.day and re.search(r"ten|10|morning|first|earl", t):
+        if self.day and re.search(r"\bten|10|morning|first|1st|earl", t):
             return f"Done. {self.day} at ten fifteen. Anything else?"
-        if self.day and re.search(r"three|3|afternoon|second|late", t):
+        if self.day and re.search(r"three|3|afternoon|second|2nd|late", t):
             return f"Done. {self.day} at three thirty. Anything else?"
         if re.search(r"appointment|move|change|reschedule|book", t):
             return "Sure. Which day do you want?"
@@ -47,6 +48,9 @@ class Receptionist:
 
     def tick(self, now: float) -> str | None:
         """A line, or None. Sets gone when she hangs up."""
+        if self.leaving and not self.gone and now - self.since > 2:
+            self.gone = True
+            return None
         if self.gone or now - self.since < SILENCE[self.step][0] * (3 if self.promised else 1):
             return None
         line = SILENCE[self.step][1]
