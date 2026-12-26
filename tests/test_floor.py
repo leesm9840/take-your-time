@@ -8,12 +8,12 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from app.floor import Floor, clean, unfinished
 
 
-@pytest.mark.parametrize("t", ["I'd like to", "My name is", "Can I get my p-", "I need my, um", "the appointment on", "I w", "Hello, I want to reschedule my"])
+@pytest.mark.parametrize("t", ["I'd like to", "Could you", "My name is", "Can I get my p-", "I need my, um", "the appointment on", "I w", "Hello, I want to reschedule my"])
 def test_unfinished(t):
     assert unfinished(t)
 
 
-@pytest.mark.parametrize("t", ["I need to move my appointment to Friday", "Who is this for?", "who am I speaking to", "Yes", "It's 4 1 5", "My name is Sam"])
+@pytest.mark.parametrize("t", ["I need to move my appointment to Friday", "Who is this for?", "who am I speaking to", "Yes", "Thank you", "It's 4 1 5", "My name is Sam"])
 def test_finished(t):
     assert not unfinished(t)
 
