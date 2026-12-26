@@ -12,6 +12,7 @@ def test_the_whole_booking_as_speech_to_text_delivers_it():
     assert d.heard("they heard you their answer is coming please stay on the line", 15) == "Oh, okay. I'll wait."
     assert "Friday" in d.heard("they say to friday", 40)
     assert d.heard("they say the first one", 60) == "Done. Friday at ten fifteen. Anything else?"
+    assert d.heard("they heard you", 70) == "" and d.heard("they are taking the time they need", 72) == ""
     assert d.heard("they say thank you", 80).endswith("Goodbye.")
     assert d.tick(81) is None and not d.gone
     d.tick(83); assert d.gone

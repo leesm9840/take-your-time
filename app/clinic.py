@@ -21,7 +21,7 @@ class Receptionist:
         self.since, self.step = now, 0
         if "they say" in t:
             t, self.quoting = t.split("they say")[-1], True
-        elif re.search(r"stay|waiting|on the line|still here|partway|middle of a sentence|answer is coming", t):
+        elif re.search(r"stay|waiting|on the line|still here|partway|middle of a sentence|answer is|they heard|still speaking|taking the time|time they need|pass that on|still open", t):
             self.quoting = False
             if self.promised or "automated" in t:
                 return ""
