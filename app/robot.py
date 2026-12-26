@@ -6,7 +6,7 @@ VOICE = "Google.en-US-Chirp3-HD-Puck"
 # seconds of silence, then words; digits are pressed
 SCRIPT = [(17, "I'd like to"), (7, "move my"), (6, "my appointment."), (19, "#1"),       # hears it read back, sends it
           (34, "to"), (8, "Friday."), (14, "Yes."),
-          (22, "the"), (9, "first one."), (14, "Yes."),
+          (20, "I'll take"), (9, "the first one."), (14, "Yes."),
           (20, "Thank you."), (13, "Yes."), (20, "")]
 
 

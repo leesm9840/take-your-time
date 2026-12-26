@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Lives in a Twilio TwiML Bin, set as the number's backup handler. The free server sleeps when nobody calls and needs about a minute to wake up. -->
+<Response>
+  <Say voice="Google.en-US-Chirp3-HD-Aoede">Hello. This is Take Your Time, a phone relay for people whose speech takes time. I am waking up. It takes about half a minute. Please stay on the line.</Say>
+  <Pause length="14"/>
+  <Say voice="Google.en-US-Chirp3-HD-Aoede">Still here. Almost ready.</Say>
+  <Pause length="14"/>
+  <Redirect method="POST">https://take-your-time-rc2z.onrender.com/voice</Redirect>
+</Response>
