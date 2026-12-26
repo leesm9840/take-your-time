@@ -13,7 +13,7 @@ def test_unfinished(t):
     assert unfinished(t)
 
 
-@pytest.mark.parametrize("t", ["I need to move my appointment to Friday", "Who is this for?", "Yes", "It's 4 1 5", "My name is Sam"])
+@pytest.mark.parametrize("t", ["I need to move my appointment to Friday", "Who is this for?", "who am I speaking to", "Yes", "It's 4 1 5", "My name is Sam"])
 def test_finished(t):
     assert not unfinished(t)
 

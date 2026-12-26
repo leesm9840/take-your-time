@@ -152,12 +152,12 @@ async def voice(request: Request):
         return Response(status_code=403)
     ours = form.get("From") and form["From"] == os.environ.get("DIAL_FROM")
     if ours and any(s.relay.line == "dialing" and not s.other for s in SESSIONS.values()):      # our own relay is calling: the clinic picks up
-        return _relay("/ws/clinic", VOICES["clinic"], HELLO, 'interruptible="none" speechTimeout="1000"')
+        return _relay("/ws/clinic", VOICES["clinic"], HELLO, 'interruptible="none" partialPrompts="true" speechTimeout="1000"')
     if not ours and _too_many(form.get("From", "")):
         return _xml("<Say>This demo line has had many calls today. Please try again later.</Say>")
     # Short pieces, quickly: who has the floor is decided here and not by a silence timer.
     return _relay("/ws/caller", VOICES["caller"], WELCOME,
-                  'interruptible="speech" interruptSensitivity="medium" partialPrompts="true" speechTimeout="700" reportInputDuringAgentSpeech="any"')
+                  'interruptible="speech" interruptSensitivity="medium" partialPrompts="true" speechTimeout="700" deepgramSmartFormat="false" reportInputDuringAgentSpeech="any"')
 
 
 def _rehearsing() -> bool:
@@ -195,7 +195,7 @@ async def rehearsal_audio(n: int, side: str):
 async def voice_other(sid: str, request: Request):
     if await _form(request) is None or sid not in SESSIONS:
         return Response(status_code=403)
-    return _relay(f"/ws/other/{sid}", VOICES["other"], "", 'interruptible="none" speechTimeout="1000" reportInputDuringAgentSpeech="speech"')
+    return _relay(f"/ws/other/{sid}", VOICES["other"], "", 'interruptible="none" partialPrompts="true" speechTimeout="1000" reportInputDuringAgentSpeech="speech"')
 
 
 @app.post("/voice/status/{sid}")
@@ -285,7 +285,9 @@ async def ws_other(ws: WebSocket, sid: str):
         async for msg in _messages(ws):
             if msg.get("type") == "setup":
                 s.relay.other_joined(time.time())
-            elif msg.get("type") == "prompt" and msg.get("last", True):
+            elif msg.get("type") == "prompt" and not msg.get("last", True):
+                s.relay.other_voice(time.time())
+            elif msg.get("type") == "prompt":
                 s.trace("clinic", str(msg.get("voicePrompt", "")))
                 s.relay.other_said(str(msg.get("voicePrompt", ""))[:600], time.time())
             await s.flush()

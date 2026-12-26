@@ -11,7 +11,7 @@ def said(r, to):
 
 def opened():
     r = Relay()
-    r.caller_said("I'd like to move my appointment", 0); r.tick(3); r.caller_said("yes", 5); r.other_joined(6); r.out = []
+    r.caller_said("I'd like to move my appointment", 0); r.tick(3); r.caller_said("yes", 5); r.other_joined(6); r.tick(9); r.out = []
     return r
 
 
@@ -21,7 +21,9 @@ def test_nobody_is_called_before_the_caller_says_yes():
     assert r.line == "idle" and "I'd like to move my appointment." in said(r, "caller")[0]
     r.caller_said("yes", 5)
     assert ("dial", "") in r.out
-    r.other_joined(8)
+    r.other_joined(8); r.tick(9)
+    assert not said(r, "other")                     # they speak first, as people do
+    r.other_said("Cedar Street Clinic, how can I help?", 10)
     assert said(r, "other") == [OPENING, "They say: I'd like to move my appointment"]
 
 
@@ -93,3 +95,20 @@ def test_quiet_room_noise_does_not_start_a_sentence():
 def test_the_relay_does_not_claim_that_a_silent_caller_is_speaking():
     r = opened(); r.other_said("Which day?", 20); r.out = []; r.tick(24)
     assert said(r, "other") == [THINKING]
+
+
+def test_no_waiting_lines_when_it_is_their_turn():
+    r = opened()
+    for t in range(20, 60): r.tick(t)
+    assert said(r, "other") == []
+
+
+def test_hello_after_a_message_repeats_the_message():
+    r = opened(); r.other_said("Hello?", 40)
+    assert said(r, "other") == ["They say: I'd like to move my appointment"]
+
+
+def test_the_relay_waits_while_they_speak():
+    r = opened(); r.other_said("Which day?", 40); r.out = []
+    for t in range(41, 50): r.other_voice(t); r.tick(t + 0.5)
+    assert said(r, "other") == []

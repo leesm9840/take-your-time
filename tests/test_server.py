@@ -49,7 +49,7 @@ def test_whole_call(monkeypatch):
         while not dialled: time.sleep(0.05)
         assert "welcomeGreeting" not in c.post(f"/voice/other/{dialled[0]}").text
         with c.websocket_connect(f"/ws/other/{dialled[0]}") as them, c.websocket_connect("/ws/clinic") as desk:
-            them.send_json({"type": "setup"})
+            them.send_json({"type": "setup"}); them.send_json(p("Cedar Street Clinic, how can I help?"))
             heard = until(them, "They say: I'd like to move"); desk.send_json(p(heard[-1]))
             them.send_json(p(until(desk, "Sure.")[-1])); until(me, "They say: Sure. Which day")
             me.send_json({"type": "dtmf", "digit": "*"}); until(them, "The caller is ending"); until(them, "end"); until(me, "end")

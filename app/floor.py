@@ -16,6 +16,8 @@ FILLERS = {"um", "uh", "uhm", "er", "erm", "ah", "hmm", "mm"}
 OPEN_WORDS = set("""a an the my your his her our their this these to of for from with at in on by about into and or but because so if when that
 which who i we you he she they is are was were am be i'm it's i'd i'll i've can could would will should do does did have has had want need
 like mr mrs ms dr doctor number name birth called on's than as""".split())
+ASKING = {"who", "what", "where", "when", "which", "how", "what's", "who's", "where's"}
+ENDS_A_QUESTION = {"for", "with", "from", "to", "about", "at", "on", "in", "is", "are", "am", "do", "have", "need"}   # "who am I speaking to"
 OPEN_PHRASE = re.compile(r"\b(?:my (?:name|number|date of birth|birthday|address|phone number) is|would like|want to|need to|have to|going to|the name of)$")
 
 
@@ -29,7 +31,7 @@ def unfinished(text: str) -> bool:
         return True
     if w[-1].endswith("-") or text.rstrip().endswith((",", "...", "…", "-")) or w[-1] in FILLERS:
         return True
-    if text.rstrip().endswith("?"):
+    if text.rstrip().endswith("?") or (len(w) >= 4 and w[0] in ASKING and w[-1] in ENDS_A_QUESTION):
         return False
     if OPEN_PHRASE.search(" ".join(w)) or w[-1] in OPEN_WORDS:
         return True

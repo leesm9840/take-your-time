@@ -14,17 +14,21 @@ SILENCE = [(4.0, "Hello?"), (4.0, "Is anyone there? I have people waiting."), (4
 
 class Receptionist:
     def __init__(self, now: float):
-        self.since, self.step, self.gone, self.day, self.promised = now, 0, False, None, False
+        self.since, self.step, self.gone, self.day, self.promised, self.quoting = now, 0, False, None, False, False
 
     def heard(self, text: str, now: float) -> str:
-        t = text.lower()
+        t = re.sub(r"[^a-z0-9' ]", " ", text.lower())
         self.since, self.step = now, 0
-        if "they say:" not in t and re.search(r"stay|waiting|line|relay|partway|middle of a sentence|answer is coming", t):
-            if self.promised:
+        if "they say" in t:
+            t, self.quoting = t.split("they say")[-1], True
+        elif re.search(r"stay|waiting|on the line|still here|partway|middle of a sentence|answer is coming", t):
+            self.quoting = False
+            if self.promised or "automated" in t:
                 return ""
             self.promised = True
             return "Oh, okay. I'll wait."
-        t = t.split("they say:")[-1]
+        if not self.quoting or not t.strip():       # the relay introducing itself, or "They say" with the rest still to come
+            return ""
         day = re.search(DAYS, t)
         if re.search(r"\b(bye|goodbye|that's all|thank)", t) and not day:
             return "You're welcome. Goodbye."
