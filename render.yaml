@@ -1,0 +1,15 @@
+# Secrets (sync: false) are typed in the Render dashboard, never in the repo.
+services:
+  - type: web
+    name: take-your-time
+    runtime: docker
+    plan: free
+    region: oregon
+    healthCheckPath: /healthz
+    envVars:
+      - {key: PORT, value: "7860"}
+      - {key: PUBLIC_HOST, sync: false}
+      - {key: RELAY_NUMBER, sync: false}
+      - {key: DIAL_FROM, sync: false}
+      - {key: TWILIO_ACCOUNT_SID, sync: false}
+      - {key: TWILIO_AUTH_TOKEN, sync: false}

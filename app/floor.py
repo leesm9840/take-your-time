@@ -15,7 +15,7 @@ FILLERS = {"um", "uh", "uhm", "er", "erm", "ah", "hmm", "mm"}
 # Words that cannot end a request. "is" and "for" can end a question, so a question is allowed to.
 OPEN_WORDS = set("""a an the my your his her our their this these to of for from with at in on by about into and or but because so if when that
 which who i we you he she they is are was were am be i'm it's i'd i'll i've can could would will should do does did have has had want need
-like please mr mrs ms dr doctor number name birth called on's than as""".split())
+like mr mrs ms dr doctor number name birth called on's than as""".split())
 OPEN_PHRASE = re.compile(r"\b(?:my (?:name|number|date of birth|birthday|address|phone number) is|would like|want to|need to|have to|going to|the name of)$")
 
 
@@ -73,13 +73,20 @@ class Floor:
     last_voice: float | None = None
     longest: float = 0.0            # the caller's longest pause inside a sentence, over the whole call
     released: bool = False
+    mid_word: bool = False          # speech has started and its final transcript is not here yet
+
+    def voice(self, now: float) -> None:
+        """A partial transcript: they are speaking right now."""
+        if self.last_voice is not None and self.pieces:
+            self.longest = max(self.longest, now - self.last_voice)
+        self.last_voice, self.mid_word = now, True
 
     def heard(self, text: str, start: float, end: float) -> None:
         if self.last_voice is not None and self.pieces:
             self.longest = max(self.longest, start - self.last_voice)
         if text.strip():
             self.pieces.append(text.strip())
-        self.last_voice = end
+        self.last_voice, self.mid_word = end, False
 
     def key(self) -> None:
         self.released = True
@@ -89,7 +96,7 @@ class Floor:
         return " ".join(self.pieces)
 
     def patience(self) -> float:
-        if unfinished(self.raw):
+        if self.mid_word or unfinished(self.raw):
             return OPEN_CAP
         return min(CAP, max(BASE, STRETCH * self.longest))
 
@@ -105,4 +112,4 @@ class Floor:
 
     def settle(self) -> None:
         """The caller said yes to the sentence. Forget it, but remember their rhythm for the next one."""
-        self.pieces, self.last_voice, self.released = [], None, False
+        self.pieces, self.last_voice, self.released, self.mid_word = [], None, False, False

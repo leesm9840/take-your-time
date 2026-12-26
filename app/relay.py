@@ -1,0 +1,174 @@
+"""The relay between two people, as a plain state machine: no network, no model, no clock of its own.
+
+caller  - the person whose speech takes time          other - whoever picked up the phone
+Two promises, both kept in code:
+  1. The other side hears only words that the caller said and then approved (plus the relay's own fixed lines below).
+  2. While the caller is putting a sentence together, the other side is never left in silence.
+"""
+from __future__ import annotations
+
+import re
+
+from app.floor import Floor, clean
+
+WELCOME = ("This is Take Your Time, an automated phone relay. Say what you want to tell them. Pause as long as you need. "
+           "I will read it back before anyone hears it. Press pound when you are done, or just stop.")
+OPENING = ("Hello. This is an automated relay calling for a person who speaks at their own pace. You will hear their exact words. "
+           "Some pauses are long. Please stay on the line.")
+HOLDS = ["They are still speaking. Please stay on the line.", "Still here. They are partway through a sentence.",
+         "They are taking the time they need. Thank you for waiting.", "The line is still open. Please stay with us."]
+THINKING = "They heard you. Their answer is coming. Please stay on the line."      # they have not started yet: say only what is true
+LATER = "They are in the middle of a sentence. I will pass that on."
+CHECK = "Press 1 or say yes to send it. Press 2 to start again. Or just go on."
+FIRST_HOLD, NEXT_HOLD, REMIND = 3.0, 9.0, 20.0
+YES = {"yes", "yeah", "yep", "yes please", "send it", "send", "correct", "that's right", "ok", "okay"}
+NO = {"no", "nope", "start again", "start over", "delete", "wrong"}
+BYE = {"goodbye", "bye", "bye bye", "hang up", "end the call"}
+# "Hello? Are you there?" is pressure, not information: the relay answers it and the caller never hears it.
+HURRY = re.compile(r"^(?:(?:oh|sorry|hey|hello|hi|are you (?:still )?there|is (?:anyone|anybody|someone) there|can you hear me|"
+                   r"i have people waiting)[\s,.!?]*)+$", re.I)
+PATIENT = re.compile(r"^(?:(?:oh|sure|yes|okay|ok|alright|i'?ll wait|i can wait|no problem|no worries|take your time|i'?m (?:still )?here)[\s,.!?]*)*"
+                     r"(?:i'?ll wait|i can wait|no problem|no worries|take your time|i'?m (?:still )?here)[\s,.!?]*$", re.I)
+
+
+def norm(text: str) -> str:
+    return re.sub(r"[^\w' ]", "", clean(text)).lower().strip()
+
+
+class Relay:
+    def __init__(self):
+        self.floor = Floor()
+        self.state = "compose"              # compose -> confirm -> compose ...
+        self.line = "idle"                  # idle -> dialing -> open -> closed
+        self.out: list[tuple[str, str]] = []  # (to, text): to is caller, other, dial or end
+        self.waiting: list[str] = []        # approved, but nobody has picked up yet
+        self.missed: list[str] = []         # said by the other side while the caller held the floor
+        self.quiet_since: float | None = None  # when the other side last heard anything
+        self.holds = 0
+        self.asked: float | None = None
+
+    # ---- what happened ----
+
+    def caller_voice(self, now: float) -> None:
+        if self.state == "compose":
+            self.floor.voice(now)
+
+    def caller_said(self, text: str, now: float) -> None:
+        if self.line == "closed" or not text.strip():
+            return
+        said = norm(text)
+        if self.state == "confirm":
+            if said in YES:
+                return self._send(now)
+            if said in NO or re.match(r"no\b", said):
+                return self._again()
+            if not said:                    # "y-": the answer is on its way
+                self.asked = now
+                return
+            # Not an answer: they had not finished. Go on with the same sentence, and be more patient from now on.
+            self.floor.last_voice = now - self.floor.patience() - 1
+            self.state = "compose"
+        elif not self.floor.pieces and said in BYE:
+            return self._end()
+        elif not self.floor.pieces and self.line == "open" and said in ("yes", "no"):
+            return self._pass_on(clean(text), now)      # nothing to misread: a plain yes or no goes straight through
+        self.floor.heard(text, now, now)
+
+    def caller_key(self, key: str, now: float) -> None:
+        if self.line == "closed":
+            return
+        if key == "*":
+            self._end()
+        elif self.state == "confirm" and key == "1":
+            self._send(now)
+        elif self.state == "confirm" and key == "2":
+            self._again()
+        elif key == "#" and self.floor.pieces:
+            self.floor.key()
+
+    def other_joined(self, now: float) -> None:
+        self.line, self.quiet_since = "open", now
+        self._to_other(OPENING, now)
+        for text in self.waiting:
+            self._to_other(f"They say: {text}", now)
+        self.waiting = []
+        self.out.append(("caller", "Someone answered. I told them who I am and passed on your words."))
+
+    def other_said(self, text: str, now: float) -> None:
+        text = text.strip()
+        if self.line != "open" or not text:
+            return
+        self.quiet_since, busy = now, bool(self.floor.pieces) or self.floor.mid_word
+        if PATIENT.match(text):
+            return
+        if HURRY.match(text):
+            return self._to_other(HOLDS[0] if busy else THINKING, now)
+        if busy:                            # never talk over the caller
+            self.missed.append(text)
+            return self._to_other(LATER, now)
+        self.out.append(("caller", f"They say: {text}"))
+        self.holds = 0
+
+    def other_left(self) -> None:
+        if self.line in ("open", "dialing"):
+            self.line = "closed"
+            self.out += [("caller", "The other side has hung up." if self.quiet_since else "Nobody picked up."), ("end", "")]
+
+    def tick(self, now: float) -> None:
+        if self.line == "closed":
+            return
+        if self.state == "compose" and self.floor.done(now):
+            said = self.floor.take()
+            if said:
+                self.state, self.asked = "confirm", now
+                self._catch_up()
+                self.out.append(("caller", f"You said: {said}{'' if said[-1] in '.?!' else '.'} {CHECK}"))
+            else:
+                self.floor.settle()
+        elif self.state == "confirm" and now - self.asked > REMIND:
+            self.asked = now
+            self.out.append(("caller", CHECK))
+        if self.line == "open" and now - self.quiet_since >= (NEXT_HOLD if self.holds else FIRST_HOLD):
+            speaking = self.floor.pieces or self.floor.mid_word
+            self._to_other(HOLDS[self.holds % len(HOLDS)] if speaking else THINKING, now)
+            self.holds += 1
+
+    # ---- what follows ----
+
+    def _to_other(self, text: str, now: float) -> None:
+        self.out.append(("other", text))
+        self.quiet_since = now + len(text.split()) * 0.38       # until it has been said
+
+    def _catch_up(self) -> None:
+        if self.missed:
+            self.out.append(("caller", "While you were speaking, they said: " + " ".join(self.missed)))
+            self.missed = []
+
+    def _send(self, now: float) -> None:
+        said = self.floor.take()
+        self.floor.settle()
+        self.state = "compose"
+        self._pass_on(said, now)
+
+    def _pass_on(self, said: str, now: float) -> None:
+        self.holds = 0
+        if self.line == "open":
+            self._to_other(f"They say: {said}", now)
+            self.out.append(("caller", "Sent."))
+        else:
+            self.waiting.append(said)
+            if self.line == "idle":
+                self.line = "dialing"
+                self.out += [("caller", "Calling them now."), ("dial", "")]
+        self._catch_up()
+
+    def _again(self) -> None:
+        self.floor.settle()
+        self.state = "compose"
+        self.out.append(("caller", "Deleted. Nobody heard it. Start again when you like."))
+
+    def _end(self) -> None:
+        if self.line == "open":
+            self.out.append(("other", "The caller is ending the call now. Thank you for your patience. Goodbye."))
+        self.line = "closed"
+        self.out += [("caller", "Goodbye."), ("end", "")]
