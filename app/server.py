@@ -22,7 +22,7 @@ import uuid
 from xml.sax.saxutils import quoteattr
 
 from fastapi import FastAPI, Request, WebSocket, WebSocketDisconnect
-from fastapi.responses import HTMLResponse, Response
+from fastapi.responses import HTMLResponse, PlainTextResponse, Response
 
 from app.clinic import HELLO, Receptionist
 from app import robot
@@ -58,7 +58,10 @@ class Session:
     def trace(self, who: str, text: str):
         """Timing of rehearsals. A person's call is never written to the log."""
         if self.robot:
-            print(f"rehearsal {time.time() - self.began:6.1f}  {who}: {text}", flush=True)
+            line = f"{time.time() - self.began:6.1f}  {who}: {text}"
+            print("rehearsal", line, flush=True)
+            if REHEARSED:
+                REHEARSED[-1].setdefault("log", []).append(line)
 
     async def flush(self):
         out, self.relay.out = self.relay.out, []
@@ -174,9 +177,16 @@ async def rehearse():
     return {"started": len(REHEARSED)}
 
 
+@app.get("/rehearse/{n}", response_class=PlainTextResponse)
+async def rehearsal_log(n: int):
+    if not _rehearsing() or not 0 < n <= len(REHEARSED):
+        return Response(status_code=404)
+    return "\n".join(REHEARSED[n - 1].get("log", []))
+
+
 @app.get("/rehearse/{n}/{side}.wav")
 async def rehearsal_audio(n: int, side: str):
-    if not _rehearsing() or not 0 < n <= len(REHEARSED) or side not in REHEARSED[n - 1]:
+    if not _rehearsing() or not 0 < n <= len(REHEARSED) or side not in ("robot", "other") or side not in REHEARSED[n - 1]:
         return Response(status_code=404)
 
     def fetch():
