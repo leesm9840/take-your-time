@@ -5,7 +5,9 @@ A phone relay for people whose speech takes time.
 You call it and say what you want at your own pace. It waits, reads the sentence back in your own words, and says it to the other side only after you say yes.
 While you are speaking, it asks the other side to stay on the line. "Hello? Are you there?" is answered by the relay and never reaches you.
 
-    caller --ConversationRelay--> relay (plain code) --ConversationRelay--> the person who picked up
+![Two Twilio ConversationRelay sessions with a small relay in plain code between them](docs/architecture.png)
+
+A whole call, line by line: [docs/rehearsal_2026-12-26.txt](docs/rehearsal_2026-12-26.txt)
 
 ## Two promises, both in code
 1. The other side hears only words you said and then approved, plus the relay's own fixed lines. Repeats and fillers are removed; no word is added. No language model is used.

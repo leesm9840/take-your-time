@@ -1,4 +1,4 @@
-A whole call, 26 December 2026: a robot voice speaks in blocks with 6 to 9 seconds of silence, through the real phone network.
+A whole call, 26 December 2026: a robot voice speaks in blocks with 6 to 10 seconds of silence, through the real phone network.
 Seconds since the call began, as the relay saw it. "to other" is what the other side hears. The caller never hears the lines that hold it.
 
   21.1  caller: I'd like to
