@@ -168,6 +168,13 @@ def _rehearsing() -> bool:
     return os.environ.get("REHEARSALS") == "1"
 
 
+def _download(recording: str) -> bytes | None:
+    import httpx
+    sid, token = os.environ["TWILIO_ACCOUNT_SID"], os.environ["TWILIO_AUTH_TOKEN"]
+    r = httpx.get(f"https://api.twilio.com/2010-04-01/Accounts/{sid}/Recordings/{recording}.wav", auth=(sid, token), follow_redirects=True, timeout=60)
+    return r.content if r.status_code == 200 else None
+
+
 @app.post("/rehearse")
 async def rehearse():
     if not _rehearsing() or len(REHEARSED) >= 8 or SESSIONS:
@@ -191,13 +198,21 @@ async def rehearsal_audio(n: int, side: str):
         return Response(status_code=404)
 
     def fetch():
-        import httpx
         found = _client().recordings.list(call_sid=REHEARSED[n - 1][side], limit=1)
-        if not found:
-            return None
-        sid, token = os.environ["TWILIO_ACCOUNT_SID"], os.environ["TWILIO_AUTH_TOKEN"]
-        r = httpx.get(f"https://api.twilio.com/2010-04-01/Accounts/{sid}/Recordings/{found[0].sid}.wav", auth=(sid, token), follow_redirects=True, timeout=60)
-        return r.content if r.status_code == 200 else None
+        return _download(found[0].sid) if found else None
+    audio = await asyncio.to_thread(fetch)
+    return Response(audio, media_type="audio/wav") if audio else Response(status_code=404)
+
+
+@app.get("/recording/{n}.wav")
+async def recent_recording(n: int):
+    """The n-th newest recording of a robot call: after a restart the list above is empty, the recordings are not. People's calls are never recorded."""
+    if not _rehearsing() or not 1 <= n <= 4:
+        return Response(status_code=404)
+
+    def fetch():
+        found = _client().recordings.list(limit=n)
+        return _download(found[n - 1].sid) if len(found) == n else None
     audio = await asyncio.to_thread(fetch)
     return Response(audio, media_type="audio/wav") if audio else Response(status_code=404)
 

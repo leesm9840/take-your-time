@@ -18,7 +18,7 @@ which who i we he she they is are was were am be i'm it's i'd i'll i've can coul
 like mr mrs ms dr doctor number name birth called on's than as""".split())
 ASKING = {"who", "what", "where", "when", "which", "how", "what's", "who's", "where's"}
 ENDS_A_QUESTION = {"for", "with", "from", "to", "about", "at", "on", "in", "is", "are", "am", "do", "have", "need"}   # "who am I speaking to"
-OPEN_PHRASE = re.compile(r"\b(?:my (?:name|number|date of birth|birthday|address|phone number) is|would like|want to|need to|have to|going to|the name of|(?:can|could|would|will|do|did|if|when) you)$")
+OPEN_PHRASE = re.compile(r"\b(?:my (?:name|number|date of birth|birthday|address|phone number) is|would like|want to|need to|have to|going to|the name of|i'll (?:take|have|need|go with)|i will (?:take|have|need|go with)|(?:can|could|would|will|do|did|if|when) you)$")
 
 
 def words(text: str) -> list[str]:

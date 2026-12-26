@@ -65,7 +65,7 @@ def test_the_call_is_dropped_when_dialling_fails(monkeypatch):
 
 def test_rehearsals_are_off_by_default():
     with TestClient(server.app) as c:
-        assert c.post("/rehearse").status_code == 403 and c.get("/rehearse/1/robot.wav").status_code == 404
+        assert c.post("/rehearse").status_code == 403 and c.get("/rehearse/1/robot.wav").status_code == 404 and c.get("/recording/1.wav").status_code == 404
 
 
 def test_a_persons_words_are_never_logged(capsys, monkeypatch):

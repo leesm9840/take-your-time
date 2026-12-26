@@ -1,0 +1,40 @@
+A whole call, 26 December 2026: a robot voice speaks in blocks with 6 to 9 seconds of silence, through the real phone network.
+Seconds since the call began, as the relay saw it. "to other" is what the other side hears. The caller never hears the lines that hold it.
+
+  21.1  caller: I'd like to
+  29.6  caller: Move my
+  35.4  caller: my appointment.
+  43.4  to caller: You said: I'd like to move my appointment. Press 1 or say yes to send it. Press 2 to start again. Or just go on.
+  53.6  caller: 1
+  60.0  clinic: Cedar Street Clinic. How can I help?
+  60.0  to other: Hello. This is an automated relay calling for a person who speaks at their own pace. You will hear their exact words. Some pauses are long. Please stay on the line.
+  60.0  to other: They say: I'd like to move my appointment.
+  80.5  clinic: Sure. Which day do you want?
+  82.5  to other: They heard you. Their answer is coming. Please stay on the line.
+  85.6  clinic: Hello?
+  85.6  to other: They heard you. Their answer is coming. Please stay on the line.
+  91.7  caller: 2                                  (speech-to-text wrote "to" as a digit)
+  96.7  clinic: Oh, okay. I'll wait.
+ 100.4  caller: Friday.
+ 105.7  to other: Still here. They are partway through a sentence.
+ 108.5  to caller: You said: To Friday. Send it?
+ 115.4  caller: Yes.
+ 115.4  to other: They say: To Friday.
+ 124.3  clinic: On Friday, I have 10 15 or 3 30. Which 1?
+ 126.3  to other: They heard you. Their answer is coming. Please stay on the line.
+ 138.5  caller: I'll take
+ 139.9  to other: Still here. They are partway through a sentence.
+ 147.4  caller: The 1st 1.
+ 152.2  to other: They are taking the time they need. Thank you for waiting.
+ 155.6  to caller: You said: I'll take the first one. Send it?
+ 162.3  caller: Yes.
+ 162.3  to other: They say: I'll take the first one.
+ 173.5  clinic: Done. Friday, at 10 15. Anything else?
+ 175.6  to other: They heard you. Their answer is coming. Please stay on the line.
+ 183.2  caller: Thank you.
+ 189.2  to other: Still here. They are partway through a sentence.
+ 191.2  to caller: You said: Thank you. Send it?
+ 197.8  caller: Yes.
+ 197.8  to other: They say: Thank you.
+ 205.2  clinic: You're welcome. Goodbye.
+ 205.7  to caller: The other side has hung up.
