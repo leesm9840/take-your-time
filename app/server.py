@@ -7,7 +7,7 @@
   GET  /  and  /healthz       a page about the number; health check
 
 Environment, typed by the owner in the host's dashboard, never in the repo:
-  TWILIO_ACCOUNT_SID, TWILIO_AUTH_TOKEN, PUBLIC_HOST, RELAY_NUMBER (people call it; it also hosts the demo clinic),
+  TWILIO_ACCOUNT_SID, TWILIO_AUTH_TOKEN, PUBLIC_HOST (Render sets its own), RELAY_NUMBER (people call it; it also hosts the demo clinic),
   DIAL_FROM (a second number of ours: the relay calls out from it), VALIDATE_SIGNATURE=0 only in local tests
 The relay dials exactly one number, RELAY_NUMBER, where our demo clinic answers. Nothing that anybody says is stored or logged.
 """
@@ -27,7 +27,7 @@ from app.clinic import HELLO, Receptionist
 from app.relay import WELCOME, Relay
 
 app = FastAPI()
-HOST = os.environ.get("PUBLIC_HOST", "localhost:8000")
+HOST = os.environ.get("PUBLIC_HOST") or os.environ.get("RENDER_EXTERNAL_HOSTNAME", "localhost:8000")
 MAX_SECONDS = int(os.environ.get("MAX_SECONDS", "600"))
 MAX_PER_HOUR, MAX_PER_DAY = int(os.environ.get("MAX_PER_HOUR", "6")), int(os.environ.get("MAX_PER_DAY", "60"))
 VOICES = {"caller": "en-US-Chirp3-HD-Aoede", "other": "en-US-Chirp3-HD-Aoede", "clinic": "en-US-Chirp3-HD-Kore"}

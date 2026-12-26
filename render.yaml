@@ -8,7 +8,6 @@ services:
     healthCheckPath: /healthz
     envVars:
       - {key: PORT, value: "7860"}
-      - {key: PUBLIC_HOST, sync: false}
       - {key: RELAY_NUMBER, sync: false}
       - {key: DIAL_FROM, sync: false}
       - {key: TWILIO_ACCOUNT_SID, sync: false}
