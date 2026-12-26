@@ -2,7 +2,7 @@ import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-from app.relay import CHECK, HOLDS, LATER, THINKING, OPENING, Relay
+from app.relay import CHECK, HELLO_AGAIN, HOLDS, NO_HURRY, LATER, THINKING, OPENING, Relay
 
 
 def said(r, to):
@@ -118,3 +118,28 @@ def test_nobody_is_asked_to_wait_after_goodbye():
     r = opened(); r.other_said("You're welcome. Goodbye.", 40); r.out = []
     for t in range(41, 70): r.tick(t)
     assert said(r, "other") == []
+
+
+def test_hello_is_answered_and_does_not_become_the_sentence():
+    r = Relay(); r.tick(0); r.caller_voice(0.8); r.caller_said("Hello?", 1); r.tick(1.2)
+    assert said(r, "caller") == [HELLO_AGAIN] and not r.floor.pieces
+    r.caller_said("Hello.", 3); r.tick(30); assert len(said(r, "caller")) == 1       # once is enough
+    r.caller_said("Hello, I'd like to move my appointment", 31); r.tick(35)
+    assert "Hello, I'd like to move my appointment" in said(r, "caller")[-1]
+
+
+def test_what_a_noise_cut_off_is_said_again():
+    r = Relay(); r.tick(0); r.caller_cut_in(0.6); r.tick(5); assert not r.out
+    r.tick(7); r.tick(20); assert said(r, "caller") == [HELLO_AGAIN]
+    r = opened(); r.other_said("Which day do you want?", 20); r.caller_cut_in(21); r.tick(28)
+    assert said(r, "caller")[-2:] == ["They say: Which day do you want?"] * 2
+
+
+def test_words_that_cut_in_are_not_talked_over():
+    r = opened(); r.other_said("Which day do you want?", 20); r.caller_cut_in(21); r.caller_voice(21.3); r.caller_said("to", 22); r.tick(30)
+    assert said(r, "caller").count("They say: Which day do you want?") == 1
+
+
+def test_a_silent_start_gets_one_line_and_no_pressure():
+    r = Relay(); r.tick(0); r.tick(39); assert not r.out
+    r.tick(41); r.tick(200); assert said(r, "caller") == [NO_HURRY]

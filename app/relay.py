@@ -18,10 +18,14 @@ OPENING = ("Hello. This is an automated relay calling for a person who speaks at
 HOLDS = ["They are still speaking. Please stay on the line.", "Still here. They are partway through a sentence.",
          "They are taking the time they need. Thank you for waiting.", "The line is still open. Please stay with us."]
 THINKING = "They heard you. Their answer is coming. Please stay on the line."      # they have not started yet: say only what is true
+HELLO_AGAIN = ("Hello. This is Take Your Time. Tell me what you want to say to them, in as many pieces as you like. "
+               "I will read it back before anyone hears it.")
+NO_HURRY = "I am here. There is no hurry. Start whenever you are ready."
 LATER = "They are in the middle of a sentence. I will pass that on."
 CHECK = "Press 1 or say yes to send it. Press 2 to start again. Or just go on."
 CHECK_AGAIN = "Send it?"                # from the second sentence on
 FIRST_HOLD, NEXT_HOLD, REMIND, GREET_ANYWAY = 2.0, 9.0, 20.0, 2.5
+SAY_AGAIN, FIRST_WORDS = 6.0, 40.0        # after a noise cut us off and nothing followed; when nothing at all has been said
 YES = {"yes", "yeah", "yep", "yes please", "send it", "send", "correct", "that's right", "ok", "okay"}
 NO = {"no", "nope", "start again", "start over", "delete", "wrong"}
 BYE = {"goodbye", "bye", "bye bye", "hang up", "end the call"}
@@ -53,15 +57,33 @@ class Relay:
         self.our_turn = False               # they have spoken last: now it is the caller who takes time
         self.last_sent = ""
         self.checked = False                # have we explained the keys?
+        self.told = HELLO_AGAIN             # the last thing the caller was told
+        self.cut: float | None = None       # when a sound from the caller's side stopped our voice
+        self.repeats = 0
+        self.hello_said = False
+        self.began: float | None = None
+        self.started = False                # the caller has said or pressed something
 
     # ---- what happened ----
 
+    def caller_cut_in(self, now: float) -> None:
+        """Our voice was stopped. By words, which are on their way, or by a cough or a noise in the room."""
+        self.cut = now
+
     def caller_voice(self, now: float) -> None:
+        self.started, self.cut = True, None
         if self.state == "compose":
             self.floor.voice(now)
 
     def caller_said(self, text: str, now: float) -> None:
         if self.line == "closed" or not text.strip():
+            return
+        self.started, self.cut = True, None
+        if self.line == "idle" and not self.floor.pieces and self.state == "compose" and HURRY.match(text.strip()):
+            self.floor.settle()             # people say hello to a phone that has just been picked up: that is for us
+            if not self.hello_said:
+                self.hello_said = True
+                self._tell(HELLO_AGAIN)
             return
         said = norm(text)
         if self.state == "confirm":
@@ -84,6 +106,7 @@ class Relay:
     def caller_key(self, key: str, now: float) -> None:
         if self.line == "closed":
             return
+        self.started, self.cut = True, None
         if key == "*":
             self._end()
         elif self.state == "confirm" and key == "1":
@@ -95,7 +118,7 @@ class Relay:
 
     def other_joined(self, now: float) -> None:
         self.line, self.quiet_since, self.joined = "open", now, now
-        self.out.append(("caller", "Someone picked up."))
+        self._tell("Someone picked up.")
 
     def other_voice(self, now: float) -> None:
         """A partial transcript: they are speaking right now, so we do not."""
@@ -108,7 +131,7 @@ class Relay:
         self.quiet_since = max(now, self.quiet_since)
         if not self.greeted:                # "Cedar Street Clinic, how can I help?"
             if not HURRY.match(text):
-                self.out.append(("caller", f"They say: {text}"))
+                self._tell(f"They say: {text}")
             return self._greet(now)
         busy = bool(self.floor.pieces) or self.floor.mid_word
         if PATIENT.match(text):
@@ -122,7 +145,7 @@ class Relay:
         if busy:                            # never talk over the caller
             self.missed.append(text)
             return self._to_other(LATER, now)
-        self.out.append(("caller", f"They say: {text}"))
+        self._tell(f"They say: {text}")
         self.holds = 0
 
     def other_left(self) -> None:
@@ -133,18 +156,27 @@ class Relay:
     def tick(self, now: float) -> None:
         if self.line == "closed":
             return
+        self.began = now if self.began is None else self.began
+        if self.cut is not None and now - self.cut >= SAY_AGAIN:
+            self.cut = None
+            if self.repeats < 3 and self.told != "Sent." and not (self.state == "compose" and self.floor.pieces):
+                self.repeats += 1
+                self._tell(self.told)
+        elif not self.started and now - self.began >= FIRST_WORDS:
+            self.started = True             # once, and never again
+            self._tell(NO_HURRY)
         if self.state == "compose" and self.floor.done(now):
             said = self.floor.take()
             if said:
                 self.state, self.asked = "confirm", now
                 self._catch_up()
-                self.out.append(("caller", f"You said: {said}{'' if said[-1] in '.?!' else '.'} {CHECK_AGAIN if self.checked else CHECK}"))
+                self._tell(f"You said: {said}{'' if said[-1] in '.?!' else '.'} {CHECK_AGAIN if self.checked else CHECK}")
                 self.checked = True
             else:
                 self.floor.settle()
         elif self.state == "confirm" and now - self.asked > REMIND:
             self.asked = now
-            self.out.append(("caller", CHECK))
+            self._tell(CHECK)
         if self.line != "open" or (self.they_talk and now - self.quiet_since < 6):
             return
         speaking = bool(self.floor.pieces) or self.floor.mid_word
@@ -157,6 +189,10 @@ class Relay:
 
     # ---- what follows ----
 
+    def _tell(self, text: str) -> None:
+        self.told = text
+        self.out.append(("caller", text))
+
     def _to_other(self, text: str, now: float) -> None:
         self.out.append(("other", text))
         self.quiet_since = max(now, self.quiet_since or now) + len(text.split()) * 0.38      # until it has been said
@@ -167,7 +203,7 @@ class Relay:
         for text in self.waiting:
             self._say(text, now)
         self.waiting = []
-        self.out.append(("caller", "I told them who I am and passed on your words."))
+        self._tell("I told them who I am and passed on your words.")
 
     def _say(self, said: str, now: float) -> None:
         self.last_sent, self.our_turn, self.holds = said, False, 0
@@ -175,7 +211,7 @@ class Relay:
 
     def _catch_up(self) -> None:
         if self.missed:
-            self.out.append(("caller", "While you were speaking, they said: " + " ".join(self.missed)))
+            self._tell("While you were speaking, they said: " + " ".join(self.missed))
             self.missed = []
 
     def _send(self, now: float) -> None:
@@ -187,7 +223,7 @@ class Relay:
     def _pass_on(self, said: str, now: float) -> None:
         if self.line == "open" and self.greeted:
             self._say(said, now)
-            self.out.append(("caller", "Sent."))
+            self._tell("Sent.")
         else:
             self.waiting.append(said)
             if self.line == "idle":
@@ -198,7 +234,7 @@ class Relay:
     def _again(self) -> None:
         self.floor.settle()
         self.state = "compose"
-        self.out.append(("caller", "Deleted. Nobody heard it. Start again when you like."))
+        self._tell("Deleted. Nobody heard it. Start again when you like.")
 
     def _end(self) -> None:
         if self.line == "open":

@@ -281,6 +281,8 @@ async def ws_caller(ws: WebSocket):
                     s.relay.caller_said(text, now)
                 elif text.strip():
                     s.relay.caller_voice(now)
+            elif kind == "interrupt":
+                s.relay.caller_cut_in(now)
             elif kind == "dtmf":
                 s.relay.caller_key(str(msg.get("digit", "")), now)
             await s.flush()
