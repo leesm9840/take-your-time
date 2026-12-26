@@ -30,8 +30,8 @@ from app.relay import WELCOME, Relay
 
 app = FastAPI()
 HOST = os.environ.get("PUBLIC_HOST") or os.environ.get("RENDER_EXTERNAL_HOSTNAME", "localhost:8000")
-MAX_SECONDS = int(os.environ.get("MAX_SECONDS", "600"))
-MAX_PER_HOUR, MAX_PER_DAY = int(os.environ.get("MAX_PER_HOUR", "6")), int(os.environ.get("MAX_PER_DAY", "20"))
+MAX_SECONDS = int(os.environ.get("MAX_SECONDS", "420"))
+MAX_PER_HOUR, MAX_PER_DAY = int(os.environ.get("MAX_PER_HOUR", "6")), int(os.environ.get("MAX_PER_DAY", "12"))
 VOICES = {"caller": "en-US-Chirp3-HD-Aoede", "other": "en-US-Chirp3-HD-Aoede", "clinic": "en-US-Chirp3-HD-Kore"}
 SPEECH_WORD = float(os.environ.get("SPEECH_WORD", "0.42"))      # seconds to say one word
 SESSIONS: dict[str, "Session"] = {}
