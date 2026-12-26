@@ -118,10 +118,11 @@ def _xml(body: str) -> Response:
     return Response(f'<?xml version="1.0" encoding="UTF-8"?><Response>{body}</Response>', media_type="text/xml")
 
 
+# Their exact words: no reformatting, and no asterisks.
 def _relay(path: str, voice: str, greeting: str, ears: str) -> Response:
     hello = f" welcomeGreeting={quoteattr(greeting)}" if greeting else ""
     return _xml(f'<Connect><ConversationRelay url={quoteattr(f"wss://{HOST}{path}")}{hello} ttsProvider="Google" '
-                f'voice={quoteattr(voice)} transcriptionProvider="Deepgram" speechModel="nova-3-general" dtmfDetection="true" deepgramSmartFormat="false" {ears} /></Connect>')
+                f'voice={quoteattr(voice)} transcriptionProvider="Deepgram" speechModel="nova-3-general" dtmfDetection="true" deepgramSmartFormat="false" profanityFilter="false" {ears} /></Connect>')
 
 
 def _too_many(number: str) -> bool:

@@ -38,10 +38,35 @@ def unfinished(text: str) -> bool:
     return len(w[-1]) == 1 and not w[-1].isdigit() and w[-1] not in 'ai'       # a lone "p" is a word on its way
 
 
+DAYS = "monday|tuesday|wednesday|thursday|friday|saturday|sunday"
+KEEP_CAPITAL = re.compile(rf"(?:i\b|i'|{DAYS}|january|february|march|april|may\b|june|july|august|september|october|november|december)", re.I)
+ORDINALS = dict(zip("1st 2nd 3rd 4th 5th 6th 7th 8th 9th 10th".split(), "first second third fourth fifth sixth seventh eighth ninth tenth".split()))
+
+
+def join(pieces: list[str]) -> str:
+    """One sentence again: speech-to-text ends every piece with a full stop and starts the next with a capital."""
+    out = []
+    for i, p in enumerate(pieces):
+        if i + 1 < len(pieces):
+            p = re.sub(r"(?<!\.)\.$", "", p)
+        if i and not KEEP_CAPITAL.match(p):
+            p = p[:1].lower() + p[1:]
+        out.append(p)
+    return " ".join(out)
+
+
+def plain(text: str) -> str:
+    """Speech-to-text writes "to Friday" as "2 Friday" when "to" stands alone, and "the first one" as "the 1st 1". Undo that."""
+    text = re.sub(r"\b(?:[1-9]|10)(?:st|nd|rd|th)\b", lambda m: ORDINALS.get(m[0].lower(), m[0]), text)
+    text = re.sub(r"\b(first|second|third|last|next|other|which|this|that) 1\b(?![:.]?\d)", r"\1 one", text, flags=re.I)
+    text = re.sub(rf"\b2 (?=(?:{DAYS}|the|my|your|a|an|see|speak|talk|move|get|ask|change|cancel|book)\b)", "to ", text, flags=re.I)
+    return re.sub(rf"\b4 (?=(?:{DAYS}|the|my|your|a|an)\b)", "for ", text, flags=re.I)
+
+
 def clean(text: str) -> str:
     """The caller's own words without repeats, stretched sounds and fillers. Never adds or swaps a word."""
     out: list[str] = []
-    for tok in text.replace("’", "'").split():
+    for tok in plain(text).replace("’", "'").split():
         bare = re.sub(r"[^\w'-]", "", tok).lower()
         if bare.strip("-") in FILLERS or not bare:
             continue
@@ -95,7 +120,7 @@ class Floor:
 
     @property
     def raw(self) -> str:
-        return " ".join(self.pieces)
+        return join(self.pieces)
 
     def patience(self) -> float:
         if self.mid_word or unfinished(self.raw):

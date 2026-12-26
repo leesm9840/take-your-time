@@ -5,7 +5,7 @@ from pathlib import Path
 import pytest
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-from app.floor import Floor, clean, unfinished
+from app.floor import Floor, clean, join, unfinished
 
 
 @pytest.mark.parametrize("t", ["I'd like to", "Could you", "My name is", "Can I get my p-", "I need my, um", "the appointment on", "I w", "Hello, I want to reschedule my"])
@@ -64,3 +64,15 @@ def test_a_caller_cut_off_too_early_just_goes_on():
     assert f.take() == "I'd like to move my appointment to Friday" and f.patience() == 6.0
     f.settle()
     assert f.raw == "" and f.longest == 4
+
+
+@pytest.mark.parametrize("pieces,want", [
+    (["I'd like to", "Move my", "Appointment."], "I'd like to move my appointment."),
+    (["2", "Friday."], "To Friday."),
+    (["The", "1st 1."], "The first one."),
+    (["I need a table for 2"], "I need a table for 2"),
+    (["My number is 4 1 5"], "My number is 4 1 5"),
+    (["At 1 on the 2nd"], "At 1 on the second"),
+])
+def test_what_speech_to_text_does_to_pieces_is_undone(pieces, want):
+    assert clean(join(pieces)) == want

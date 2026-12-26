@@ -9,7 +9,7 @@ from __future__ import annotations
 
 import re
 
-from app.floor import Floor, clean
+from app.floor import Floor, clean, plain
 
 WELCOME = ("This is Take Your Time, an automated phone relay. Say what you want to tell them. Pause as long as you need. "
            "I will read it back before anyone hears it. Press pound when you are done, or just stop.")
@@ -20,7 +20,8 @@ HOLDS = ["They are still speaking. Please stay on the line.", "Still here. They 
 THINKING = "They heard you. Their answer is coming. Please stay on the line."      # they have not started yet: say only what is true
 LATER = "They are in the middle of a sentence. I will pass that on."
 CHECK = "Press 1 or say yes to send it. Press 2 to start again. Or just go on."
-FIRST_HOLD, NEXT_HOLD, REMIND, GREET_ANYWAY = 3.0, 9.0, 20.0, 2.5
+CHECK_AGAIN = "Send it?"                # from the second sentence on
+FIRST_HOLD, NEXT_HOLD, REMIND, GREET_ANYWAY = 2.0, 9.0, 20.0, 2.5
 YES = {"yes", "yeah", "yep", "yes please", "send it", "send", "correct", "that's right", "ok", "okay"}
 NO = {"no", "nope", "start again", "start over", "delete", "wrong"}
 BYE = {"goodbye", "bye", "bye bye", "hang up", "end the call"}
@@ -51,6 +52,7 @@ class Relay:
         self.they_talk = False              # the other side is in the middle of saying something
         self.our_turn = False               # they have spoken last: now it is the caller who takes time
         self.last_sent = ""
+        self.checked = False                # have we explained the keys?
 
     # ---- what happened ----
 
@@ -100,7 +102,7 @@ class Relay:
         self.they_talk, self.quiet_since = True, max(now, self.quiet_since or now)
 
     def other_said(self, text: str, now: float) -> None:
-        text, self.they_talk = text.strip(), False
+        text, self.they_talk = plain(text.strip()), False
         if self.line != "open" or not text:
             return
         self.quiet_since = max(now, self.quiet_since)
@@ -136,7 +138,8 @@ class Relay:
             if said:
                 self.state, self.asked = "confirm", now
                 self._catch_up()
-                self.out.append(("caller", f"You said: {said}{'' if said[-1] in '.?!' else '.'} {CHECK}"))
+                self.out.append(("caller", f"You said: {said}{'' if said[-1] in '.?!' else '.'} {CHECK_AGAIN if self.checked else CHECK}"))
+                self.checked = True
             else:
                 self.floor.settle()
         elif self.state == "confirm" and now - self.asked > REMIND:
