@@ -5,6 +5,7 @@
   POST /voice/status/{sid}    that call was not answered, or has ended
   WS   /ws/caller | /ws/other/{sid} | /ws/clinic
   GET  /  and  /healthz       a page about the number; health check
+  POST /rehearse              only while REHEARSALS=1: a robot caller, with written blocks and repeats, plays one whole call
 
 Environment, typed by the owner in the host's dashboard, never in the repo:
   TWILIO_ACCOUNT_SID, TWILIO_AUTH_TOKEN, PUBLIC_HOST (Render sets its own), RELAY_NUMBER (people call it; it also hosts the demo clinic),
@@ -24,21 +25,24 @@ from fastapi import FastAPI, Request, WebSocket, WebSocketDisconnect
 from fastapi.responses import HTMLResponse, Response
 
 from app.clinic import HELLO, Receptionist
+from app import robot
 from app.relay import WELCOME, Relay
 
 app = FastAPI()
 HOST = os.environ.get("PUBLIC_HOST") or os.environ.get("RENDER_EXTERNAL_HOSTNAME", "localhost:8000")
 MAX_SECONDS = int(os.environ.get("MAX_SECONDS", "600"))
-MAX_PER_HOUR, MAX_PER_DAY = int(os.environ.get("MAX_PER_HOUR", "6")), int(os.environ.get("MAX_PER_DAY", "60"))
+MAX_PER_HOUR, MAX_PER_DAY = int(os.environ.get("MAX_PER_HOUR", "6")), int(os.environ.get("MAX_PER_DAY", "20"))
 VOICES = {"caller": "en-US-Chirp3-HD-Aoede", "other": "en-US-Chirp3-HD-Aoede", "clinic": "en-US-Chirp3-HD-Kore"}
 SPEECH_WORD = float(os.environ.get("SPEECH_WORD", "0.42"))      # seconds to say one word
 SESSIONS: dict[str, "Session"] = {}
 CALLS: list[tuple[float, str]] = []
+REHEARSED: list[dict] = []              # {"robot": call sid, "other": call sid}; never a person's call
 
 
 class Session:
     def __init__(self):
         self.relay, self.caller, self.other, self.call_sid = Relay(), None, None, None
+        self.robot, self.began = False, time.time()
         self.talking = {"caller": 0.0, "other": 0.0}        # until when the voice on each line is probably busy
 
     async def hang_up(self):
@@ -51,9 +55,15 @@ class Session:
             except (WebSocketDisconnect, RuntimeError):
                 pass
 
+    def trace(self, who: str, text: str):
+        """Timing of rehearsals. A person's call is never written to the log."""
+        if self.robot:
+            print(f"rehearsal {time.time() - self.began:6.1f}  {who}: {text}", flush=True)
+
     async def flush(self):
         out, self.relay.out = self.relay.out, []
         for to, text in out:
+            self.trace(f"to {to}", text)
             try:
                 if to == "dial":
                     asyncio.create_task(self.dial())
@@ -69,7 +79,9 @@ class Session:
     async def dial(self):
         sid = next(k for k, v in SESSIONS.items() if v is self)
         try:
-            self.call_sid = await asyncio.to_thread(place_call, sid)
+            self.call_sid = await asyncio.to_thread(place_call, sid, self.robot)
+            if self.robot and REHEARSED:
+                REHEARSED[-1]["other"] = self.call_sid
         except Exception as e:
             print("dial failed:", type(e).__name__, flush=True)
             self.relay.other_left()
@@ -81,9 +93,9 @@ def _client():
     return Client(os.environ["TWILIO_ACCOUNT_SID"], os.environ["TWILIO_AUTH_TOKEN"])
 
 
-def place_call(sid: str) -> str:
+def place_call(sid: str, record: bool = False) -> str:
     return _client().calls.create(to=os.environ["RELAY_NUMBER"], from_=os.environ["DIAL_FROM"], url=f"https://{HOST}/voice/other/{sid}",
-                                  status_callback=f"https://{HOST}/voice/status/{sid}", timeout=25, time_limit=MAX_SECONDS).sid
+                                  status_callback=f"https://{HOST}/voice/status/{sid}", timeout=25, time_limit=MAX_SECONDS, record=record).sid
 
 
 def _valid(url: str, form: dict, signature: str) -> bool:
@@ -138,13 +150,45 @@ async def voice(request: Request):
     form = await _form(request)
     if form is None:
         return Response(status_code=403)
-    if form.get("From") and form["From"] == os.environ.get("DIAL_FROM"):        # our own relay is calling: the clinic picks up
+    ours = form.get("From") and form["From"] == os.environ.get("DIAL_FROM")
+    if ours and any(s.relay.line == "dialing" and not s.other for s in SESSIONS.values()):      # our own relay is calling: the clinic picks up
         return _relay("/ws/clinic", VOICES["clinic"], HELLO, 'interruptible="none" speechTimeout="1000"')
-    if _too_many(form.get("From", "")):
+    if not ours and _too_many(form.get("From", "")):
         return _xml("<Say>This demo line has had many calls today. Please try again later.</Say>")
     # Short pieces, quickly: who has the floor is decided here and not by a silence timer.
     return _relay("/ws/caller", VOICES["caller"], WELCOME,
                   'interruptible="speech" interruptSensitivity="medium" partialPrompts="true" speechTimeout="700" reportInputDuringAgentSpeech="any"')
+
+
+def _rehearsing() -> bool:
+    return os.environ.get("REHEARSALS") == "1"
+
+
+@app.post("/rehearse")
+async def rehearse():
+    if not _rehearsing() or len(REHEARSED) >= 8 or SESSIONS:
+        return Response(status_code=403)
+    call = await asyncio.to_thread(lambda: _client().calls.create(
+        to=os.environ["RELAY_NUMBER"], from_=os.environ["DIAL_FROM"], twiml=robot.twiml(), record=True, time_limit=300))
+    REHEARSED.append({"robot": call.sid})
+    return {"started": len(REHEARSED)}
+
+
+@app.get("/rehearse/{n}/{side}.wav")
+async def rehearsal_audio(n: int, side: str):
+    if not _rehearsing() or not 0 < n <= len(REHEARSED) or side not in REHEARSED[n - 1]:
+        return Response(status_code=404)
+
+    def fetch():
+        import httpx
+        found = _client().recordings.list(call_sid=REHEARSED[n - 1][side], limit=1)
+        if not found:
+            return None
+        sid, token = os.environ["TWILIO_ACCOUNT_SID"], os.environ["TWILIO_AUTH_TOKEN"]
+        r = httpx.get(f"https://api.twilio.com/2010-04-01/Accounts/{sid}/Recordings/{found[0].sid}.wav", auth=(sid, token), follow_redirects=True, timeout=60)
+        return r.content if r.status_code == 200 else None
+    audio = await asyncio.to_thread(fetch)
+    return Response(audio, media_type="audio/wav") if audio else Response(status_code=404)
 
 
 @app.post("/voice/other/{sid}")
@@ -201,6 +245,10 @@ async def ws_caller(ws: WebSocket):
     try:
         async for msg in _messages(ws):
             now, kind = time.time(), msg.get("type")
+            if kind == "setup":
+                s.robot = bool(msg.get("from")) and msg.get("from") == os.environ.get("DIAL_FROM")
+            elif msg.get("last", True):
+                s.trace("caller", str(msg.get("voicePrompt") or msg.get("digit") or kind))
             if kind == "prompt":
                 text = str(msg.get("voicePrompt", ""))[:600]
                 if msg.get("last", True):
@@ -238,6 +286,7 @@ async def ws_other(ws: WebSocket, sid: str):
             if msg.get("type") == "setup":
                 s.relay.other_joined(time.time())
             elif msg.get("type") == "prompt" and msg.get("last", True):
+                s.trace("clinic", str(msg.get("voicePrompt", "")))
                 s.relay.other_said(str(msg.get("voicePrompt", ""))[:600], time.time())
             await s.flush()
     finally:

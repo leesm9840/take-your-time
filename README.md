@@ -16,7 +16,7 @@ Twilio's `speechTimeout` ends a turn after at most five seconds of silence. Here
 
 ## Run it
     pip install -r requirements.txt
-    python -m pytest -q tests       # 39 tests, no phone needed
+    python -m pytest -q tests       # 41 tests, no phone needed
     python eval/rehearse.py         # a whole call on a virtual clock
     python eval/simulate.py         # compares rules for ending a turn
 
